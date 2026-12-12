@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f7f2"><title>Our Shopping List</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;color:#20312b;background:#f6f7f2}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}main{max-width:680px;margin:0 auto;padding:32px 18px 90px}.eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:800;color:#62826c}h1{font-size:clamp(34px,7vw,50px);letter-spacing:-.05em;line-height:1.08;margin:12px 0}.subtitle{color:#6b7970;margin:0 0 25px}.panel{background:#fff;border:1px solid #e6ebe4;border-radius:22px;box-shadow:0 10px 30px #1e38250a;padding:20px;margin-bottom:18px}.form{display:grid;grid-template-columns:1fr 110px;gap:10px}.form input{grid-column:1/-1}.form input,.form select{min-width:0;width:100%;border:1px solid #dfe7dd;border-radius:12px;padding:13px;background:#fff;color:#20312b}.primary{background:#2c6548;color:white;border:0;border-radius:12px;padding:12px 18px;font-weight:700}.primary:hover{background:#215038}.heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.heading h2{margin:0;font-size:20px}.small{color:#77867b;font-size:13px}.progress{height:9px;background:#e8eee8;border-radius:20px;overflow:hidden;margin-top:15px}.progress>div{height:100%;background:#76a984;transition:width .2s}.filters{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0}.filters button,.ghost{border:1px solid #dce5dc;border-radius:30px;background:#fff;padding:9px 13px;color:#405b48;font-weight:650}.filters button[aria-pressed=true]{background:#e2eee3;border-color:#aacbb2;color:#245b3a}.item{display:flex;align-items:center;gap:12px;padding:15px 0;border-top:1px solid #eef1ed}.check{width:24px;height:24px;accent-color:#397e56;flex-shrink:0}.item-text{flex:1;min-width:0}.item-name{font-weight:700;overflow-wrap:anywhere}.done .item-name{text-decoration:line-through;color:#9aa69c}.meta{font-size:12px;color:#809086;margin-top:3px}.delete{border:0;background:transparent;color:#9b5b59;font-size:23px;padding:5px 8px}.empty{text-align:center;color:#718177;padding:40px 10px}.toolbar{display:flex;gap:9px;flex-wrap:wrap;justify-content:space-between}.toolbar button{font-size:13px}.notice{font-size:12px;color:#7a877d;text-align:center;margin-top:20px}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #90bd9b;outline-offset:2px}@media(min-width:560px){.form{grid-template-columns:1fr 130px 100px}.form input{grid-column:auto}} 
+</style></head>
+<body><main><div class="eyebrow">Together, everyday</div><h1>Our shopping list <span aria-hidden="true">🛒</span></h1><p class="subtitle">Keep the little things organised.</p>
+<section class="panel" aria-label="Add shopping item"><form id="add-form" class="form"><input id="item-name" aria-label="Item name" placeholder="What do we need?" maxlength="100" required autocomplete="off"><select id="category" aria-label="Category"><option>Groceries</option><option>Produce</option><option>Dairy</option><option>Household</option><option>Other</option></select><button class="primary" type="submit">+ Add item</button></form></section>
+<section class="panel"><div class="heading"><h2>Shopping items</h2><span class="small" id="counter"></span></div><div class="progress" role="progressbar" aria-label="Shopping progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress"><div id="progress-fill"></div></div><div class="filters" role="group" aria-label="Filter items"><button data-filter="all" aria-pressed="true">All</button><button data-filter="active" aria-pressed="false">To buy</button><button data-filter="done" aria-pressed="false">Bought</button></div><div id="items" aria-live="polite"></div></section>
+<div class="toolbar"><button class="ghost" id="clear-done">Clear bought</button><div><button class="ghost" id="export">Export list</button> <button class="ghost" id="import-button">Import list</button><input id="import-file" type="file" accept="application/json,.json" hidden></div></div><p class="notice">Saved on this device only. GitHub Pages does not sync data between devices.</p></main>
+<script>
+'use strict';
+const KEY='family-shopping-list-v1';
+const categories=['Groceries','Produce','Dairy','Household','Other'];
+const $=id=>document.getElementById(id);
+let filter='all';
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY));return Array.isArray(v)?v.filter(x=>x&&typeof x.name==='string'&&typeof x.id==='string').slice(0,1000):[]}catch{return []}}
+let items=load();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch{alert('Could not save your list. Check browser storage settings.')}}
+function render(){
+ const done=items.filter(x=>x.done).length,total=items.length;
+ $('counter').textContent=done+' of '+total+' bought';
+ const pct=total?Math.round(done/total*100):0;
+ $('progress-fill').style.width=pct+'%';$('progress').setAttribute('aria-valuenow',String(pct));
+ document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
+ const shown=items.filter(x=>filter==='all'||(filter==='done'?x.done:!x.done));
+ const root=$('items');root.replaceChildren();
+ if(!shown.length){const p=document.createElement('p');p.className='empty';p.textContent=filter==='all'?'Your list is empty. Add something above!':'Nothing here yet.';root.append(p);return}
+ for(const item of shown){
+ const row=document.createElement('div');row.className='item'+(item.done?' done':'');
+ const check=document.createElement('input');check.type='checkbox';check.className='check';check.checked=!!item.done;check.setAttribute('aria-label','Mark '+item.name+' as bought');check.addEventListener('change',()=>{item.done=check.checked;save();render()});
+ const text=document.createElement('div');text.className='item-text';
+ const name=document.createElement('div');name.className='item-name';name.textContent=item.name;
+ const meta=document.createElement('div');meta.className='meta';meta.textContent=categories.includes(item.category)?item.category:'Other';text.append(name,meta);
+ const del=document.createElement('button');del.className='delete';del.type='button';del.textContent='×';del.setAttribute('aria-label','Remove '+item.name);del.addEventListener('click',()=>{items=items.filter(x=>x.id!==item.id);save();render()});
+ row.append(check,text,del);root.append(row);
+ }
+}
+$('add-form').addEventListener('submit',e=>{e.preventDefault();const name=$('item-name').value.trim();if(!name)return;items.unshift({id:crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random(),name,category:$('category').value,done:false});$('item-name').value='';save();render();$('item-name').focus()});
+document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;render()}));
+$('clear-done').addEventListener('click',()=>{if(items.some(x=>x.done)&&confirm('Remove all bought items?')){items=items.filter(x=>!x.done);save();render()}});
+$('export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify({version:1,items},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='shopping-list.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+$('import-button').addEventListener('click',()=>$('import-file').click());
+$('import-file').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>500000)throw Error('File is too large');const data=JSON.parse(await file.text());if(!data||!Array.isArray(data.items)||data.items.length>1000||!data.items.every(x=>x&&typeof x.id==='string'&&typeof x.name==='string'&&x.name.length<=100))throw Error('Invalid list format');if(confirm('Replace the current list with the imported list?')){items=data.items.map(x=>({id:x.id,name:x.name,category:categories.includes(x.category)?x.category:'Other',done:!!x.done}));save();render()}}catch(err){alert('Import failed: '+err.message)}e.target.value=''});
+render();
+</script></body></html>
